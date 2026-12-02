@@ -29,8 +29,13 @@ const AUDIO_BITRATE = process.env.AUDIO_BITRATE || '32k';
 
 const VTY_PORTS = {
   bsc: 4242, msc: 4254, hlr: 4258, mgw: 4243, stp: 4239,
-  bts: 4241, ggsn: 4260, sgsn: 4245, pcu: 4240, bb1: 4247, bb2: 4248,
+  bts: 4241, ggsn: 4260, sgsn: 4245, pcu: 4240, bbs: 4248,
 };
+// The mobiles: MS X (the Calypso instance X of the bench, or a MS on fake_trx
+// or virtphy started by start.sh --ms-only X) has its VTY on 4247 + 100 * (X - 1):
+// bb1 4247, bb2 4347, ... bb8 4947. bbs (4248) is the MS#2 of the side-car
+// fake_trx, when the bench is started with --sidecar.
+for (var _ms = 1; _ms <= 8; _ms++) VTY_PORTS['bb' + _ms] = 4247 + 100 * (_ms - 1);
 
 const VTY_RETRY_MAX   = 3;
 const VTY_RETRY_DELAY = 2000;
