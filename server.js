@@ -1208,6 +1208,20 @@ function fftCfg(){ return { palette:FFT_PALETTE, dr:FFT_DR, wfdir:FFT_WF_DIR,
                             zoom:FFT_ZOOM, flip:FFT_FLIP, gain:FFT_GAIN, ofs:FFT_OFS,
                             palettes:FFT_PALETTES }; }
 const FFT_MAXB     = FFT_NSAMP * 8;                                  // octets gardés (complex64 = 8 o/échantillon)
+// [2026-12-04] The ARFCN of the cell, for the spectra: ARFCN / PLAN_ARFCN from start.sh, else the radio
+// plan, else 1. The default used to be 514 (the old DCS1800 plan), not the bench's cell.
+function arfcnDuBanc() {
+  for (const n of ['ARFCN', 'PLAN_ARFCN']) {
+    const v = String(process.env[n] || '').trim();
+    if (/^\d+$/.test(v)) return v;
+  }
+  try {
+    const m = require('fs').readFileSync('/etc/osmocom/radio-plan.env', 'utf8').match(/^PLAN_ARFCN="?(\d+)"?\s*$/m);
+    if (m) return m[1];
+  } catch (e) { /* no radio plan */ }
+  return '1';
+}
+
 const FFT_SRC = {
   // [2026-08-16] MS PASSE SUR UNE FIFO. Un cfile est le mauvais objet pour une
   // vue live : fftReadTail lit la queue d'apres statSync().size, donc tout
@@ -1227,14 +1241,14 @@ const FFT_SRC = {
   // spectre montant. Le pane s'appelait « Calypso DSP shunt legit » alors qu'il
   // n'affichait aucun DSP : le nom designait un producteur qui ne produisait
   // plus rien de ce cote-la.
-  ms:  { path: process.env.CFILE_MS  || '/tmp/iq_fft_ms.fifo', arfcn: process.env.ARFCN_MS  || '514', label: 'MS — montant (iq_fft_ms.fifo)',
+  ms:  { path: process.env.CFILE_MS  || '/tmp/iq_fft_ms.fifo', arfcn: process.env.ARFCN_MS  || arfcnDuBanc(), label: 'MS — montant (iq_fft_ms.fifo)',
          niveau: 1, sens: 'UL', producteur: 'pont.py --record (PONT_AIRREC_UL_FIFO)',
          aide: 'Les bursts que le mobile emet (ROM du DSP), remodules en GMSK par le pont : ce que la BTS doit recevoir.' },
-  bts: { path: process.env.CFILE_BTS || '/tmp/iq_fft.fifo',      arfcn: process.env.ARFCN_BTS || '514', label: 'BTS — DL relay LIVE (iq_fft.fifo)',
+  bts: { path: process.env.CFILE_BTS || '/tmp/iq_fft.fifo',      arfcn: process.env.ARFCN_BTS || arfcnDuBanc(), label: 'BTS — DL relay LIVE (iq_fft.fifo)',
          niveau: 1, sens: 'DL', producteur: 'pont.py --record (PONT_AIRREC_DL_FIFO)',
          aide: "Les bursts qu'osmo-bts-trx envoie (TRXD), remodules en GMSK par le pont : l'air descendant vu par le mobile." },
   // ── Other levels of the chain (/api/fft/sources tells which exist) ────────
-  'dsp-in':  { path: process.env.FIFO_DSP_IN || '/dev/shm/dsp_iq.fifo', arfcn: process.env.ARFCN_MS || '514',
+  'dsp-in':  { path: process.env.FIFO_DSP_IN || '/dev/shm/dsp_iq.fifo', arfcn: process.env.ARFCN_MS || arfcnDuBanc(),
                label: "Entree du DSP (dsp_iq.fifo)", niveau: 2, sens: 'DL', live: true,
                // one sample per symbol: the GMSK the BSP hands to the DSP
                rate: 1625000 / 6,

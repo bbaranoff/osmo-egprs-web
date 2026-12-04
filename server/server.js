@@ -820,9 +820,23 @@ const FFT_NSAMP    = parseInt(process.env.NSAMP    || '262144', 10);
 const FFT_NFFT     = parseInt(process.env.NFFT     || '4096', 10);   // doit être une puissance de 2
 const FFT_NSEG_MAX = parseInt(process.env.NSEG_MAX || '16', 10);
 const FFT_MAXB     = FFT_NSAMP * 8;                                  // octets gardés (complex64 = 8 o/échantillon)
+// [2026-12-04] The ARFCN of the cell, for the spectra: ARFCN / PLAN_ARFCN from start.sh, else the radio
+// plan, else 1. The default used to be 514 (the old DCS1800 plan), not the bench's cell.
+function arfcnDuBanc() {
+  for (const n of ['ARFCN', 'PLAN_ARFCN']) {
+    const v = String(process.env[n] || '').trim();
+    if (/^\d+$/.test(v)) return v;
+  }
+  try {
+    const m = require('fs').readFileSync('/etc/osmocom/radio-plan.env', 'utf8').match(/^PLAN_ARFCN="?(\d+)"?\s*$/m);
+    if (m) return m[1];
+  } catch (e) { /* no radio plan */ }
+  return '1';
+}
+
 const FFT_SRC = {
-  ms:  { path: process.env.CFILE_MS  || '/dev/shm/dsp_iq.cfile', arfcn: process.env.ARFCN_MS  || '514', label: 'MS — Calypso DSP (dsp_iq.cfile)' },
-  bts: { path: process.env.CFILE_BTS || '/tmp/iq_fft.fifo',      arfcn: process.env.ARFCN_BTS || '514', label: 'BTS — DL relay LIVE (iq_fft.fifo)' },
+  ms:  { path: process.env.CFILE_MS  || '/dev/shm/dsp_iq.cfile', arfcn: process.env.ARFCN_MS  || arfcnDuBanc(), label: 'MS — Calypso DSP (dsp_iq.cfile)' },
+  bts: { path: process.env.CFILE_BTS || '/tmp/iq_fft.fifo',      arfcn: process.env.ARFCN_BTS || arfcnDuBanc(), label: 'BTS — DL relay LIVE (iq_fft.fifo)' },
 };
 var fftState = {};                                                  // src -> { fd, buf:Buffer }
 
